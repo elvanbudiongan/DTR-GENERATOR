@@ -23,7 +23,7 @@ def set_cell_border(cell):
     tcPr.append(tcBorders)
 
 
-def set_cell_margins(cell, top=60, bottom=60, left=100, right=100):
+def set_cell_margins(cell, top=40, bottom=40, left=80, right=80):
     tc = cell._tc
     tcPr = tc.get_or_add_tcPr()
     tcMar = OxmlElement('w:tcMar')
@@ -59,7 +59,7 @@ def set_row_height(row, height_twips):
     trPr.append(trHeight)
 
 
-def cell_text(cell, text, bold=False, size=11, align=WD_PARAGRAPH_ALIGNMENT.LEFT):
+def cell_text(cell, text, bold=False, size=9, align=WD_PARAGRAPH_ALIGNMENT.LEFT):
     para = cell.paragraphs[0]
     para.alignment = align
     para.paragraph_format.space_before = Pt(0)
@@ -113,8 +113,8 @@ class DTRGenerator:
 
         # ── Page setup: landscape letter ──────────────────────────────────────
         section = doc.sections[0]
-        section.page_width  = Inches(11)
-        section.page_height = Inches(8.5)
+        section.page_width  = Inches(8.5)
+        section.page_height = Inches(11)
         section.left_margin   = Inches(0.5)
         section.right_margin  = Inches(0.5)
         section.top_margin    = Inches(0.5)
@@ -124,50 +124,49 @@ class DTRGenerator:
         title_para = doc.add_paragraph()
         title_para.alignment = WD_PARAGRAPH_ALIGNMENT.CENTER
         title_para.paragraph_format.space_before = Pt(0)
-        title_para.paragraph_format.space_after  = Pt(6)
-        add_run(title_para, 'DAILY TIME RECORD', bold=True, size=12)
+        title_para.paragraph_format.space_after  = Pt(4)
+        add_run(title_para, 'DAILY TIME RECORD', bold=True, size=11)
 
         # ── NAME / AGE ────────────────────────────────────────────────────────
         p1 = doc.add_paragraph()
         p1.paragraph_format.space_before = Pt(0)
         p1.paragraph_format.space_after  = Pt(0)
-        add_run(p1, 'NAME: ', size=12)
-        add_run(p1, self.employee_name.ljust(35), underline=True, size=12)
-        add_run(p1, '          AGE: ', size=12)
-        add_run(p1, f' {self.age} ', underline=True, size=12)
+        add_run(p1, 'NAME: ', size=10)
+        add_run(p1, self.employee_name.ljust(30), underline=True, size=10)
+        add_run(p1, '   AGE: ', size=10)
+        add_run(p1, f' {self.age} ', underline=True, size=10)
 
         # ── DEPT / FUNCTION ───────────────────────────────────────────────────
         p2 = doc.add_paragraph()
         p2.paragraph_format.space_before = Pt(0)
         p2.paragraph_format.space_after  = Pt(0)
-        add_run(p2, 'DEPT:    ', size=12)
-        add_run(p2, f'   {self.department.ljust(25)}', underline=True, size=12)
-        add_run(p2, '                    FUNCTION: ', size=12)
-        add_run(p2, self.function_name, underline=True, size=12)
+        add_run(p2, 'DEPT: ', size=10)
+        add_run(p2, f' {self.department.ljust(20)}', underline=True, size=10)
+        add_run(p2, '   FUNCTION: ', size=10)
+        add_run(p2, self.function_name, underline=True, size=10)
 
         # ── Period ────────────────────────────────────────────────────────────
         month_name = calendar.month_name[self.month]
         start_day, end_day = self.get_date_range()
 
-        doc.add_paragraph()  # blank line
         p3 = doc.add_paragraph()
-        p3.paragraph_format.space_before = Pt(0)
+        p3.paragraph_format.space_before = Pt(4)
         p3.paragraph_format.space_after  = Pt(4)
-        add_run(p3, f'FOR THE PERIOD OF {month_name} {start_day}\u2013{end_day}, {self.year}', size=12)
+        add_run(p3, f'FOR THE PERIOD OF {month_name} {start_day}\u2013{end_day}, {self.year}', size=10)
 
         # ── Main Table ────────────────────────────────────────────────────────
         # 7 cols: DATE | M-IN | M-OUT | A-IN | A-OUT | ACCOMPLISHMENT | REMARKS
-        # widths in DXA (1440 = 1 inch). Total content width @ 10" - 1" margins = 9"= 12960 dxa
+        # widths in DXA (1440 = 1 inch). Portrait content width 7.5" = 10800 dxa
         COL = {
-            'date':    900,
-            'mIn':    1440,
-            'mOut':   1440,
-            'aIn':    1440,
-            'aOut':   1440,
-            'accomp': 4140,
-            'remarks':2160,
+            'date':    800,
+            'mIn':     975,
+            'mOut':    975,
+            'aIn':     975,
+            'aOut':    975,
+            'accomp': 4200,
+            'remarks':1900,
         }
-        col_widths = list(COL.values())  # 12960 total
+        col_widths = list(COL.values())  # 10800 total
 
         table = doc.add_table(rows=2, cols=7)
         table.style = 'Table Grid'
@@ -288,13 +287,18 @@ class DTRGenerator:
                 continue
 
             data = matched.iloc[0]
+
+            def clean(val):
+                s = str(val).strip()
+                return '' if s.lower() == 'nan' else s
+
             values = [
-                str(data['morning_in']),
-                str(data['morning_out']),
-                str(data['afternoon_in']),
-                str(data['afternoon_out']),
-                str(data['accomplishment']),
-                self.generate_remarks(str(data['accomplishment']))
+                clean(data['morning_in']),
+                clean(data['morning_out']),
+                clean(data['afternoon_in']),
+                clean(data['afternoon_out']),
+                clean(data['accomplishment']),
+                self.generate_remarks(clean(data['accomplishment']))
             ]
             for i, (val, w) in enumerate(zip(values, col_widths[1:]), start=1):
                 set_cell_width(row.cells[i], w)
@@ -312,7 +316,7 @@ class DTRGenerator:
             p = doc.add_paragraph()
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after  = Pt(0)
-            add_run(p, text, bold=bold, size=12)
+            add_run(p, text, bold=bold, size=10)
 
         blank()
         line('I hereby certify that the above records are true and correct')
